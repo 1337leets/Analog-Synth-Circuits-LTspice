@@ -1,0 +1,20 @@
+# LTspice output
+*.raw
+*.log
+*.net
+*.db
+*.fft
+*.plt
+*.op.raw
+# made by analog_tracker.py
+01_behavioral_tracker/analog_tracker.cir
+# Python
+__pycache__/
+# Sound files are written by the simulations and scripts. The listenable copies are the mp3 files in docs/audio.
+*.wav
+# inputs that other files need
+!02_breadboard_tracker/*_block.wav
+!03_xor_ring_modulator/xor_texture_full_line.wav
+!reference/python_sounds/ltspice_lead/*.wav
+reference/python_sounds/requiem_notes.txt
+reference/python_sounds/log_*.txt

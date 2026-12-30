@@ -1,0 +1,143 @@
+* synth_parts.lib  my own models of the breadboard parts
+* Values are typical datasheet values. Values marked "estimate" are not in the datasheet and are reasonable guesses.
+
+* =====================================================================
+* 74HC14, one Schmitt trigger inverter (the package has 6 gates, each one is a separate X)
+* Pin order in out vcc gnd
+* Thresholds scaled to 5 V from the NXP 74HC14 typical values at 4.5 V and 6 V, VT+ = 0.53*VCC, VT- = 0.32*VCC
+* Output resistance ~35 ohm (VOH 4.32 V at 4 mA, 4.5 V). Source current comes from the VCC pin, sink current goes to GND.
+* Shoot-through current, both input transistors conduct while the input sits between the thresholds (estimate, 0.5 mA peak)
+.subckt HC14 in out vcc gnd
+Cin in gnd 3.5p
+Bcb vcc gnd I=0.5m*exp(-((V(in,gnd)-0.5*V(vcc,gnd))/0.5)*((V(in,gnd)-0.5*V(vcc,gnd))/0.5))
+* state 1 = input taken as high (output low). The threshold is VT- while sd=1 and VT+ while sd=0
+Bst st gnd V=0.5+0.5*tanh(200*(V(in,gnd)-V(vcc,gnd)*(0.53-0.21*V(sd,gnd))))
+Rd st sd 1k
+Cd sd gnd 10p
+Bup vcc out I=(1-V(sd,gnd))*V(vcc,out)/35
+Bdn out gnd I=V(sd,gnd)*V(out,gnd)/35
+Co out gnd 5p
+Rleak out gnd 1G
+.ends HC14
+
+* =====================================================================
+* MCP6002, rail-to-rail CMOS op-amp (the package has 2 op-amps, each one is a separate X)
+* Pin order (OpAmps\opamp2 symbol) inp inn vdd vss out
+* GBW 1 MHz, slew 0.6 V/us, Aol ~100 dB, Iq 100 uA per op-amp, output within 15 mV of the rails, +-20 mA limit (estimate)
+* The output current really comes from vdd and goes to vss, so the supply current can be measured.
+.subckt MCP6002 inp inn vdd vss out
+Bq vdd vss I=100u
+Bmid mid vss V=0.5*V(vdd,vss)
+Bg vss x I=limit(62.8u*V(inp,inn),-6u,6u)
+Rx x mid 1.6G
+Cx x mid 10p
+Bhi hi vss V=V(vdd,vss)
+D1 x hi DX
+D2 vss x DX
+Bo o2 vss V=limit(V(x,vss),0.015,V(vdd,vss)-0.015)
+Bsrc vdd out I=max(limit(V(o2,out)/25,-20m,20m),0)
+Bsnk out vss I=max(-limit(V(o2,out)/25,-20m,20m),0)
+Rleak out vss 1G
+.model DX D(Ron=1 Roff=1G Vfwd=0)
+.ends MCP6002
+
+* =====================================================================
+* LM13700, OTA (the package has 2 OTAs, the linearising diodes and the Darlington buffer are not modelled)
+* Pin order inp inn abc out vp vn
+* Iabc -> NPN mirror -> tail of the differential pair, two PNP Wilson mirrors on top and an NPN Wilson mirror below
+*   (as in the internal schematic of the datasheet). A simple mirror gave an output offset of ~15% of Iabc
+*   because of the Early effect (a click in the VCA), the Wilson mirror cuts this many times.
+* Iout = I(Q1) - I(Q2) = Iabc * tanh(Vd / 2VT), small-signal gm = Iabc / (2*VT) = 19.2 * Iabc
+* The ABC pin sits ~0.6 V above vn.
+.subckt LM13700 inp inn abc out vp vn
+Q10 abc abc vn QN13
+Q11 tail abc vn QN13
+Q1 c1 inp tail QN13
+Q2 c2 inn tail QN13
+* PNP Wilson c1 -> out   (QA input, QB diode, QC output)
+Q3a c1 b1 vp QP13
+Q3b b1 b1 vp QP13
+Q3c out c1 b1 QP13
+* PNP Wilson c2 -> odn
+Q5a c2 b2 vp QP13
+Q5b b2 b2 vp QP13
+Q5c odn c2 b2 QP13
+* NPN Wilson odn -> out (sinks current from the output)
+Q7a odn b3 vn QN13
+Q7b b3 b3 vn QN13
+Q7c out odn b3 QN13
+.model QN13 NPN(Is=6.7f Bf=300 Vaf=74 Ikf=66m Cje=4.5p Cjc=3.6p Tf=301p Tr=240n Rb=10)
+.model QP13 PNP(Is=1.4f Bf=180 Vaf=19 Ikf=80m Cje=8p Cjc=9.7p Tf=179p Tr=34n Rb=10)
+.ends LM13700
+
+* ---------------------------------------------------------------
+* LM386 (my own model, structure based on the internal schematic of the datasheet)
+* pins 1 gain, 2 -in, 3 +in, 4 gnd, 5 out, 6 vs, 7 bypass, 8 gain
+* PNP input buffers (50k to ground) -> PNP differential pair -> NPN mirror -> VAS -> Sziklai output (class AB)
+* Gain = 2*15k/(1.35k+150) = 20, a capacitor between pins 1 and 8 gives 200
+* Output DC, the datasheet says "half the supply", R1+R4 (40k) were chosen for that (estimate, the internal value is unknown)
+.subckt LM386 g1 inn inp gnd out vs byp g8
+R2 inn gnd 50k
+R3 inp gnd 50k
+Q1 gnd inn b2 QP386
+Q4 gnd inp b3 QP386
+Q2 c2 b2 g1 QP386
+Q3 c3 b3 e3 QP386
+R5 g1 g8 1.35k
+R6 g8 e3 150
+R7 out e3 15k
+R1 vs byp 15k
+R4 byp g1 25k
+Q5 c2 c2 gnd QN386
+Q6 c3 c2 gnd QN386
+Q7 vas c3 gnd QN386
+Cc vas c3 {CC386}
+Q11 bp bp vs QP386
+Rbs bp gnd 3.3k
+Q12 top bp vs QP386
+D1 top m D386
+D2 m vas D386
+Q8 vs top out QNO386
+Q9 bq vas out QPO386
+Q10 out bq gnd QNO386 4
+Rbq bq gnd 150
+.param CC386=15p
+.model QN386 NPN(Is=10f Bf=300 Vaf=80 Cje=1p Cjc=1p Tf=0.5n)
+.model QP386 PNP(Is=10f Bf=80 Vaf=50 Cje=1p Cjc=1.5p Tf=20n)
+.model QNO386 NPN(Is=40f Bf=250 Vaf=60 Ikf=0.5 Rb=5 Re=0.2 Rc=0.5 Cje=5p Cjc=3p Tf=0.5n)
+.model QPO386 PNP(Is=10f Bf=60 Vaf=40 Ikf=50m Cje=2p Cjc=3p Tf=20n)
+.model D386 D(Is=30f Rs=10)
+.ends LM386
+
+* =====================================================================
+* 2N7000, TO-92 N-channel MOSFET (switch). Vth ~2.1 V, Ron ~1.8 ohm at Vgs 5 V (datasheet typical), capacitances estimated.
+.model 2N7000 VDMOS(Rg=3 Vto=2.1 Rd=0.3 Rs=0.5 Rb=0.2 Kp=0.6 mtriode=1.25 Cgdmax=60p Cgdmin=8p Cgs=45p Cjo=35p Is=4e-15 Ksubthres=0.1)
+
+* =====================================================================
+* 74HC74, positive edge triggered D flip-flop (the package has 2, PRE/CLR assumed inactive and tied to 5V)
+* Pin order D CLK Q Qn vcc gnd
+* Built-in LTspice D flip-flop (A-device, node order D, -, CLK, PRE, CLR, /Q, Q, com), threshold 2.5 V, output 0/5 V, output resistance 35 ohm,
+* propagation delay 15 ns (datasheet typical 14 ns at 4.5 V). The supply current (uA range) is not modelled.
+* (A behavioural master-slave model was tried, its very fast latches diverged numerically.)
+.subckt HC74 D CLK Q Qn vcc gnd
+A1 D gnd CLK gnd gnd Qn Q gnd DFLOP Vhigh=5 Vlow=0 Ref=2.5 Td=15n Rout=35
+Rlv vcc gnd 1G
+.ends HC74
+
+* =====================================================================
+* 74HC86, XOR gate (the package has 4 gates). Pin order a b y vcc gnd
+* Threshold VCC/2, output resistance ~35 ohm (HC family), output RC ~10 ns (propagation delay ~11 ns typical).
+* Square x square ring modulation, for +-1 waves the product is XNOR, XOR only flips the sign (same sound).
+.subckt HC86 a b y vcc gnd
+Ba ab gnd V=0.5+0.5*tanh(40*(V(a,gnd)/V(vcc,gnd)-0.5))
+Bb bb gnd V=0.5+0.5*tanh(40*(V(b,gnd)/V(vcc,gnd)-0.5))
+Bx xs gnd V=V(ab,gnd)+V(bb,gnd)-2*V(ab,gnd)*V(bb,gnd)
+Rxd xs xd 1k
+Cxd xd gnd 10p
+Bup vcc y I=V(xd,gnd)*V(vcc,y)/35
+Bdn y gnd I=(1-V(xd,gnd))*V(y,gnd)/35
+Co y gnd 5p
+Rl y gnd 1G
+Rla a gnd 1G
+Rlb b gnd 1G
+.ends HC86

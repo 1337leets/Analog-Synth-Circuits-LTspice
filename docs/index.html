@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Analog Synth Circuits | Listen</title>
+<style>
+  :root {
+    --bg: #14161a; --panel: #1d2026; --line: #2c3038;
+    --text: #e4e6ea; --dim: #9aa0aa; --accent: #6fb3d2;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  main { max-width: 860px; margin: 0 auto; padding: 40px 20px 80px; }
+  h1 { font-size: 1.8rem; margin: 0 0 6px; }
+  h2 { font-size: 1.25rem; margin: 48px 0 6px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+  p { color: var(--dim); margin: 6px 0 14px; }
+  a { color: var(--accent); }
+  img.schematic { width: 100%; border: 1px solid var(--line); border-radius: 6px; margin: 8px 0 14px; }
+  .track {
+    display: grid; grid-template-columns: 1fr minmax(240px, 340px); gap: 4px 16px; align-items: center;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 6px;
+    padding: 10px 14px; margin: 8px 0;
+  }
+  .track b { font-weight: 600; }
+  .track span { display: block; color: var(--dim); font-size: 0.88rem; }
+  audio { width: 100%; height: 36px; }
+  @media (max-width: 620px) { .track { grid-template-columns: 1fr; } }
+  footer { margin-top: 56px; color: var(--dim); font-size: 0.85rem; }
+</style>
+</head>
+<body>
+<main>
+<h1>Analog Synth Circuits</h1>
+<p>Sounds from the LTspice circuits and the Python models in
+<a href="https://github.com/1337leets/Analog-Synth-Circuits-LTspice">this repository</a>.
+Every circuit sound was written by LTspice with <code>.wave</code> and only converted to mp3.</p>
+
+<h2>Behavioural tracker</h2>
+<p>The song played by behavioural sources and ideal switches, and each voice on its own.</p>
+<div id="behavioral"></div>
+
+<h2>Breadboard tracker</h2>
+<p>The same song with real part models on a single 5 V supply. The full song took a few hours to simulate.</p>
+<img class="schematic" src="schematics/breadboard_tracker.png" alt="Breadboard tracker schematic">
+<div id="breadboard"></div>
+
+<h2>Lead filter settings</h2>
+<p>The lead alone for 2.2 s with the envelope filter in different settings.</p>
+<div id="lead"></div>
+
+<h2>XOR ring modulator</h2>
+<p>A square carrier times a note, then six oscillators multiplied in pairs by XOR gates.</p>
+<img class="schematic" src="schematics/xor_texture_vco.png" alt="XOR texture schematic">
+<div id="ringmod"></div>
+
+<h2>Python pieces</h2>
+<p>Longer pieces made with the Python models of the same voices.</p>
+<div id="python"></div>
+
+<footer>Apache License 2.0</footer>
+</main>
+<script>
+  const T = {
+    behavioral: [
+      ['behavioral_tracker', 'Whole song', 'lead, bass, kick and hi-hat'],
+      ['voice_lead', 'Lead voice', 'C4 E4 G4 C5 arpeggio'],
+      ['voice_kick', 'Kick', 'damped LC tank, 55 Hz'],
+      ['voice_hihat', 'Hi-hat', 'six squares and a 7.2 kHz high-pass'],
+      ['chord_shift_raw', 'Chord shift', 'six squares moved by one cv'],
+      ['chord_shift_smooth', 'Chord shift, filtered', 'with the 1.6 kHz low-pass'],
+    ],
+    breadboard: [
+      ['breadboard_tracker', 'Whole song', 'line output'],
+      ['breadboard_tracker_vcf', 'Whole song, filtered lead', 'line output'],
+      ['breadboard_tracker_vcf_speaker', 'Whole song, filtered lead, speaker', 'LM386 output'],
+      ['block_kick', 'Kick block', 'bridged-T band-pass'],
+      ['block_hihat', 'Hi-hat block', '74HC14 oscillators and LM13700 VCA'],
+      ['mixer_test', 'Mixer test', 'recorded blocks through the mixer'],
+    ],
+    lead: [
+      ['lead_unfiltered', 'Unfiltered', 'saw, envelope and VCA'],
+      ['lead_filter_default', 'Default', 'filter follows the envelope'],
+      ['lead_filter_pluck', 'Pluck', 'short bright attack'],
+      ['lead_filter_space', 'Space', 'high resonance, long decay'],
+      ['lead_filter_dry', 'Dry', 'no resonance, short decay'],
+    ],
+    ringmod: [
+      ['ring_modulator', 'Ring modulator', 'note pot and motor pot'],
+      ['xor_texture_rc', 'XOR texture, RC oscillators', 'duty cycle drifts on low notes'],
+      ['xor_texture_vco', 'XOR texture, OTA oscillators', '50 % duty cycle'],
+      ['xor_texture_lfo', 'With pitch LFOs', 'slow drift and portamento'],
+      ['xor_texture_vca', 'With amplitude LFO', 'OTA VCA'],
+      ['xor_texture_stereo', 'Stereo pan', 'right channel from an inverted LFO'],
+      ['xor_texture_full', 'Wide stereo', 'separate right channel sum'],
+      ['ab_sequence', 'Model against circuit', 'Python first, then the circuit'],
+    ],
+    python: [
+      ['dark_synth', 'Dark synth', '32 s, A harmonic minor'],
+      ['dark_synth_atmosphere_chords', 'Dark synth with textures', 'textures follow the chords'],
+      ['song_lead_blend', 'Song lead model', 'the tracker lead in seconds instead of hours'],
+      ['ambience', 'Ambience', '154 s of slow textures'],
+      ['cathedral', 'Cathedral', 'A minor, 70 BPM'],
+      ['gothic', 'Gothic chorale', 'trio over a lament bass'],
+      ['requiem', 'Requiem', 'fugue style piece'],
+    ],
+  };
+  for (const [id, list] of Object.entries(T)) {
+    const box = document.getElementById(id);
+    for (const [file, name, note] of list) {
+      const d = document.createElement('div');
+      d.className = 'track';
+      d.innerHTML = `<div><b>${name}</b><span>${note}</span></div>` +
+        `<audio controls preload="none" src="audio/${file}.mp3"></audio>`;
+      box.appendChild(d);
+    }
+  }
+</script>
+</body>
+</html>
